@@ -1,12 +1,22 @@
+// ============================================================
 // E2E TEST: Place Order
-// Tests the complete order flow: add to cart -> checkout -> fill info -> finish.
-// Uses @faker-js/faker to generate random customer data (first name, last name, zip code).
-// This ensures the test uses different data every run, making it more realistic.
+// ============================================================
+// Tests the complete purchase flow:
+//   Login → Add to cart → Open cart → Checkout → Fill info → Finish → Verify confirmation
+//
+// Uses @faker-js/faker to generate random customer data every run.
+// This makes the test more realistic and prevents hardcoded test data issues.
+// ============================================================
 
 import { test } from '../../fixtures/base';
 
-// Faker is a library that generates realistic fake data (names, addresses, emails, etc.)
-// We use it to generate random first/last names and zip codes for checkout.
+// Faker is a library that generates realistic fake data.
+// 'import { faker }' uses NAMED IMPORT — we extract the 'faker' object from the package.
+// faker.person.firstName() → "Maria", "John", "Ahmed" (random each time)
+// faker.location.zipCode() → "10001", "90210" (random each time)
+// This is better than hardcoded values because:
+// 1. Tests use different data each run (catches edge cases)
+// 2. No risk of data conflicts when running tests in parallel
 import { faker } from '@faker-js/faker';
 
 const PRODUCT_NAME = 'Sauce Labs Backpack';
@@ -18,32 +28,35 @@ test.describe('Place Order', () => {
     await loginPage.login();
   });
 
-  // Full order flow: add product -> cart -> checkout -> fill info -> finish -> verify confirmation
+  // This test uses THREE page objects because the flow crosses three pages:
+  // Products page → Cart page → Checkout page
+  // Playwright creates all three automatically via our fixtures.
   test('should place an order with randomly generated first name', async ({
     productsPage,
     cartPage,
     checkoutPage,
   }) => {
-    // Step 1: Add product to cart and go to cart
+    // STEP 1: Add product to cart and navigate to cart
     await productsPage.addToCart(PRODUCT_NAME);
     await productsPage.openCart();
 
-    // Step 2: Click Checkout to start the checkout flow
+    // STEP 2: Start checkout from the cart page
     await cartPage.checkout();
 
-    // Step 3: Fill in shipping information with randomly generated data
-    // faker.person.firstName() generates names like "John", "Maria", "Ahmed"
-    // faker.location.zipCode() generates zip codes like "10001", "90210"
+    // STEP 3: Fill in shipping information with random data
+    // faker.person.firstName() generates a random first name each run
+    // faker.person.lastName() generates a random last name each run
+    // faker.location.zipCode() generates a random zip code each run
     await checkoutPage.fillInformation(
       faker.person.firstName(),
       faker.person.lastName(),
       faker.location.zipCode(),
     );
 
-    // Step 4: Complete the order
+    // STEP 4: Complete the order
     await checkoutPage.finishOrder();
 
-    // Step 5: Verify the success message
+    // STEP 5: Verify the success message
     await checkoutPage.verifyOrderComplete();
   });
 });

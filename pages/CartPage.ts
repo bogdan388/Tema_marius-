@@ -1,32 +1,40 @@
-// CART PAGE - Page Object
-// This class represents the shopping cart page.
-// You get here by clicking the cart icon on the products page.
-// It shows the items you've added to your cart with options to remove them
-// or proceed to checkout.
+// ============================================================
+// CART PAGE — Page Object
+// ============================================================
+// Represents the shopping cart page.
+// You reach this page by clicking the cart icon on the products page.
+// It displays items you've added to the cart, with options to
+// remove individual items or proceed to checkout.
+// ============================================================
 
 import { type Page, expect } from '@playwright/test';
 
 export class CartPage {
   readonly page: Page;
 
+  // ============================================================
   // LOCATORS
+  // ============================================================
 
-  // The page title (should say "Your Cart")
+  // The page heading (should display "Your Cart")
   title = () => this.page.locator('[data-test="title"]');
 
-  // Finds a specific item in the cart by its product name.
-  // Uses .filter({ hasText: name }) to match the right product.
+  // Finds a specific cart item by product name.
+  // The cart reuses the same 'inventory-item' data-test attribute as the products page.
+  // .filter({ hasText: name }) narrows results to the item containing the product name.
   cartItem = (name: string) =>
     this.page.locator('[data-test="inventory-item"]').filter({ hasText: name });
 
-  // Finds the "Remove" button inside a specific cart item
+  // Finds the "Remove" button inside a specific cart item.
+  // .locator('button') searches ONLY within the parent cartItem, not the whole page.
+  // .filter({ hasText: 'Remove' }) ensures we get the right button.
   removeButton = (name: string) =>
     this.cartItem(name).locator('button').filter({ hasText: 'Remove' });
 
-  // The "Checkout" button at the bottom of the cart
+  // The green "Checkout" button at the bottom of the cart
   checkoutButton = () => this.page.locator('[data-test="checkout"]');
 
-  // The "Continue Shopping" button (goes back to products page)
+  // The "Continue Shopping" link that takes you back to the products page
   continueShoppingButton = () => this.page.locator('[data-test="continue-shopping"]');
 
   // The container that holds all cart items
@@ -36,26 +44,31 @@ export class CartPage {
     this.page = page;
   }
 
+  // ============================================================
   // ACTIONS
+  // ============================================================
 
-  // Remove a specific product from the cart
+  // Remove a specific product from the cart by clicking its "Remove" button
   async removeItem(productName: string) {
     await this.removeButton(productName).click();
   }
 
-  // Click the "Checkout" button to start the checkout process
+  // Start the checkout process by clicking the "Checkout" button
   async checkout() {
     await this.checkoutButton().click();
   }
 
+  // ============================================================
   // VERIFICATIONS
+  // ============================================================
 
-  // Check that a specific product IS showing in the cart
+  // Assert that a specific product IS showing in the cart
   async verifyItemVisible(productName: string) {
     await expect(this.cartItem(productName)).toBeVisible();
   }
 
-  // Check that a specific product is NOT in the cart (after removing it)
+  // Assert that a specific product is NOT in the cart anymore.
+  // .not inverts the assertion: instead of "must be visible", it becomes "must NOT be visible."
   async verifyItemNotVisible(productName: string) {
     await expect(this.cartItem(productName)).not.toBeVisible();
   }

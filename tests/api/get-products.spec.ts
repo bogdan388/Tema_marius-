@@ -1,14 +1,18 @@
+// ============================================================
 // API TEST: GET /products
-// This test hits the /products endpoint and verifies:
-// 1. The HTTP status code is 200 (OK)
-// 2. The response body has the correct pagination structure
-// 3. Each product object has the expected fields (schema validation)
-// 4. Nested objects (category, brand) also have the right structure
+// ============================================================
+// This test sends an HTTP GET request to the /products endpoint
+// and validates the response structure (schema validation).
+// ============================================================
 
-// We import 'test' from Playwright (not our custom base.ts, because API tests don't need page objects)
+// 'import { test }' brings in Playwright's test runner.
+// We import from '@playwright/test' (not our custom base.ts) because API tests
+// don't need browser page objects — they only make HTTP requests.
 import { test } from '@playwright/test';
 
-// Import our reusable verification functions from the verifiers file
+// Import our reusable verification functions.
+// '../../' means "go up two directories" from this file's location:
+// tests/api/ → tests/ → project root → fixtures/api-verifiers
 import {
   verifyStatusCode,
   verifyPaginationSchema,
@@ -17,25 +21,45 @@ import {
   verifyBrandSchema,
 } from '../../fixtures/api-verifiers';
 
-// test.describe() groups related tests together (like a test suite)
+// test.describe() groups related tests into a "test suite".
+// The string 'GET /products' is the suite name — it appears in test output.
+// The arrow function () => { } contains all the tests in this suite.
 test.describe('GET /products', () => {
-  // 'request' is a Playwright fixture that lets us make HTTP requests.
-  // It automatically prepends the baseURL from playwright.config.ts
+  // test() defines a single test case.
+  // First argument: test name (describes what we're testing).
+  // Second argument: async function that runs the test.
+  // '{ request }' destructures the 'request' fixture from Playwright —
+  // it's an HTTP client that can make API calls. Playwright creates it automatically.
+  // The baseURL from playwright.config.ts is automatically prepended to all request URLs.
   test('should return 200 and match response schema', async ({ request }) => {
-    // Send a GET request to /products (Playwright adds the base URL automatically)
+    // request.get('/products') sends an HTTP GET request.
+    // Because the 'api' project has baseURL: 'https://api.practicesoftwaretesting.com',
+    // this becomes: GET https://api.practicesoftwaretesting.com/products
+    // 'await' pauses until the server responds.
+    // 'const' declares a variable that can't be reassigned.
     const response = await request.get('/products');
-    // Verify the server responded with 200 OK
+
+    // Verify the server returned HTTP 200 (OK — the standard success status code)
     await verifyStatusCode(response, 200);
 
-    // Parse the JSON response body
+    // .json() parses the response body from a JSON string into a JavaScript object.
+    // JSON (JavaScript Object Notation) is the standard data format for APIs.
     const body = await response.json();
-    // Verify the pagination wrapper (current_page, data, total, etc.)
+
+    // Verify the pagination wrapper has the expected structure
+    // (current_page, data array, total count, etc.)
     await verifyPaginationSchema(body);
 
-    // Grab the first product and verify its structure
+    // body.data is an array of products. [0] gets the FIRST element (arrays start at index 0).
     const product = body.data[0];
-    await verifyProductSchema(product); // Check product fields (id, name, price, etc.)
-    await verifyCategorySchema(product.category); // Check nested category (id, name, slug)
-    await verifyBrandSchema(product.brand); // Check nested brand (id, name)
+
+    // Verify the product object has all expected fields (id, name, price, etc.)
+    await verifyProductSchema(product);
+
+    // Verify nested objects also have the right structure.
+    // product.category is an object like { id: "...", name: "Pliers", slug: "pliers" }
+    await verifyCategorySchema(product.category);
+    // product.brand is an object like { id: "...", name: "ForgeFlex Tools" }
+    await verifyBrandSchema(product.brand);
   });
 });

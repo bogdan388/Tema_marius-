@@ -1,73 +1,117 @@
-// LOGIN PAGE - Page Object
-// This class represents the login page at saucedemo.com.
-// It follows the PAGE OBJECT MODEL (POM) pattern:
-// - All selectors (locators) for this page live HERE, not in test files
-// - All interactions (click, fill, etc.) are wrapped in methods
-// - All assertions are wrapped in verify*() methods
-// If the login page UI changes, you only update THIS file — not every test.
+// ============================================================
+// LOGIN PAGE — Page Object
+// ============================================================
+// This class follows the PAGE OBJECT MODEL (POM) design pattern.
+// POM means: one class per page, all selectors and interactions live here.
+// Tests NEVER contain raw selectors — they call methods like login() and verifyErrorMessage().
+// If the UI changes, you update THIS file — not 20 test files.
+// ============================================================
 
+// 'import { type Page, expect }' imports two things from Playwright:
+// - 'type Page': a TYPE-ONLY import (used by TypeScript for checking, removed at runtime).
+//   Page represents a browser tab — it has methods like .goto(), .locator(), .click(), etc.
+// - 'expect': the assertion function used in verify methods.
 import { type Page, expect } from '@playwright/test';
 
+// 'export class' makes this class available to import from other files.
+// A CLASS is a blueprint for creating objects. Think of it like a cookie cutter:
+// the class defines the shape, and each 'new LoginPage(page)' creates a cookie.
 export class LoginPage {
-  // 'readonly' means this property can't be reassigned after construction.
-  // 'page' is Playwright's browser page object — it controls the browser tab.
+  // 'readonly' means this property can be SET in the constructor but never CHANGED after.
+  // This prevents accidental reassignment: loginPage.page = somethingElse would cause an error.
+  // 'page: Page' — TypeScript annotation saying this property is of type Page.
   readonly page: Page;
 
-  // LOCATORS (arrow functions)
-  // These are arrow functions, NOT regular properties. This is the LOCATOR FACTORY PATTERN.
-  // Why arrow functions? Because they re-evaluate the selector EVERY time you call them.
-  // If we used regular properties (assigned in constructor), they would "go stale" after
-  // the page navigates or the DOM re-renders, causing flaky test failures.
+  // ============================================================
+  // LOCATORS — Arrow Functions (Locator Factory Pattern)
+  // ============================================================
+  // These are ARROW FUNCTIONS, not regular properties. This is critical.
+  //
+  // WHY ARROW FUNCTIONS?
+  // If we wrote: this.usernameInput = this.page.locator('[data-test="username"]')
+  // in the constructor, the locator would be evaluated ONCE at construction time.
+  // If the page navigates or the DOM re-renders, the locator becomes "stale" and breaks.
+  //
+  // Arrow functions re-evaluate EVERY TIME you call them:
+  //   this.usernameInput()  ← re-queries the DOM right now
+  // This eliminates an entire class of flaky test failures.
+  //
+  // SELECTOR STRATEGY:
+  // We use [data-test="..."] attributes because they are:
+  // 1. Added by developers specifically for testing (won't change randomly)
+  // 2. Not affected by CSS changes (unlike class selectors)
+  // 3. Not affected by text changes (unlike text selectors)
 
-  // Finds the username input field using the data-test attribute
-  // data-test attributes are added by developers specifically for testing
+  // () => is an arrow function with no parameters.
+  // this.page.locator() finds an element on the page matching the CSS selector.
+  // '[data-test="username"]' is a CSS ATTRIBUTE SELECTOR — finds elements with data-test="username".
   usernameInput = () => this.page.locator('[data-test="username"]');
 
-  // Finds the password input field
   passwordInput = () => this.page.locator('[data-test="password"]');
 
-  // Finds the "Login" button
   loginButton = () => this.page.locator('[data-test="login-button"]');
 
-  // Finds the error message container (appears when login fails)
+  // The error message container that appears when login fails
   errorMessage = () => this.page.locator('[data-test="error"]');
 
-  // Finds the login logo using a CSS class selector
+  // '.login_logo' is a CSS CLASS SELECTOR — finds elements with class="login_logo"
   loginLogo = () => this.page.locator('.login_logo');
 
-  // Constructor — runs when you create a new LoginPage instance.
-  // It receives the Playwright page object so it can interact with the browser.
+  // CONSTRUCTOR — runs automatically when you create a new instance with 'new LoginPage(page)'.
+  // 'page: Page' is the parameter — the Playwright browser page passed in from the fixture.
   constructor(page: Page) {
+    // 'this' refers to the current instance of the class.
+    // this.page = page stores the browser page so all methods can use it.
     this.page = page;
   }
 
-  // ACTIONS — methods that DO things on the page
+  // ============================================================
+  // ACTIONS — methods that perform interactions on the page
+  // ============================================================
 
-  // Navigate to the login page (the root URL '/')
+  // 'async' means this function returns a Promise and can use 'await'.
+  // We need async because browser operations (goto, click, fill) are asynchronous —
+  // they take time to complete (network requests, rendering, etc.).
+  // 'await' pauses execution until the operation finishes.
   async goto() {
+    // page.goto('/') navigates the browser to the base URL + '/'.
+    // Since baseURL is 'https://www.saucedemo.com', this goes to 'https://www.saucedemo.com/'.
     await this.page.goto('/');
   }
 
-  // Fill in credentials and click login.
-  // Default values are provided so you can call login() with no arguments
-  // for the happy path, or login('bad_user', 'bad_pass') for error scenarios.
+  // DEFAULT PARAMETERS: username = 'standard_user' means if you call login() with no arguments,
+  // it uses 'standard_user'. If you call login('other_user', 'other_pass'), it uses those instead.
+  // This is perfect because most tests use the standard user, but error tests need custom credentials.
   async login(username = 'standard_user', password = 'secret_sauce') {
-    await this.usernameInput().fill(username); // Type the username
-    await this.passwordInput().fill(password); // Type the password
-    await this.loginButton().click(); // Click the login button
+    // .fill() clears the input field and types the given text into it.
+    // It's the recommended way to type in Playwright (better than .type() which types key by key).
+    await this.usernameInput().fill(username);
+    await this.passwordInput().fill(password);
+    // .click() simulates a mouse click on the element.
+    await this.loginButton().click();
   }
 
+  // ============================================================
   // VERIFICATIONS — methods that CHECK things on the page
-  // We wrap expect() calls in verify methods so test files never import expect
+  // ============================================================
+  // We wrap expect() calls here so test files NEVER import expect.
+  // Tests just call: await loginPage.verifyLoginButtonVisible()
+  // This keeps test files human-readable.
 
-  // Checks that the login button is visible (used to verify we're on the login page)
   async verifyLoginButtonVisible() {
+    // expect(locator).toBeVisible() asserts the element is visible on the page.
+    // Playwright auto-retries this assertion until the timeout (10 seconds by default).
+    // If the element isn't visible after 10 seconds, the test fails.
     await expect(this.loginButton()).toBeVisible();
   }
 
-  // Checks that an error message appeared AND contains the expected text
+  // 'text: string' — the error message text we expect to see.
   async verifyErrorMessage(text: string) {
-    await expect(this.errorMessage()).toBeVisible(); // First, is it showing?
-    await expect(this.errorMessage()).toContainText(text); // Does it say the right thing?
+    // First check the error container is visible at all
+    await expect(this.errorMessage()).toBeVisible();
+    // Then check it contains the expected text.
+    // .toContainText() does a PARTIAL match — the element can have more text,
+    // as long as it INCLUDES the string we specified.
+    await expect(this.errorMessage()).toContainText(text);
   }
 }

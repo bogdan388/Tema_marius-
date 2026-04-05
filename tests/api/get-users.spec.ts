@@ -1,7 +1,13 @@
+// ============================================================
 // API TEST: GET /users/me
+// ============================================================
 // This test verifies that an authenticated user can fetch their own profile.
-// The flow is: Register -> Login (get token) -> GET /users/me with the token
-// This tests the full authentication chain end-to-end.
+// It tests the full authentication chain:
+//   Register → Login (get JWT token) → GET /users/me (with token)
+//
+// This is the most complex API test because it chains 3 API calls together.
+// Each call depends on the result of the previous one.
+// ============================================================
 
 import { test } from '@playwright/test';
 import { generateUniqueEmail, registerUserData, loginData } from '../../fixtures/api-data';
@@ -9,32 +15,42 @@ import { verifyStatusCode, verifyUserProfile } from '../../fixtures/api-verifier
 
 test.describe('GET /users/me', () => {
   test('should return 200 and user data with Authorization header', async ({ request }) => {
-    // Step 1: Create a unique user
+    // STEP 1: Prepare test data
     const email = generateUniqueEmail('me');
+    // registerUserData() returns default data, but we override first_name and last_name.
+    // The second argument { first_name: 'Me', last_name: 'Test' } uses the spread operator
+    // inside registerUserData() to replace those specific fields while keeping the rest.
     const data = registerUserData(email, {
-      first_name: 'Me', // Override the default first_name for this test
+      first_name: 'Me',
       last_name: 'Test',
     });
 
-    // Step 2: Register the user via API
+    // STEP 2: Register the user
     await request.post('/users/register', { data });
 
-    // Step 3: Login to get a JWT access token
+    // STEP 3: Login to get a JWT access token
     const loginResponse = await request.post('/users/login', {
       data: loginData(email),
     });
-    // Destructure the access_token from the login response
+    // DESTRUCTURING: '{ access_token }' extracts the access_token property from the response.
+    // This is equivalent to:
+    //   const body = await loginResponse.json();
+    //   const access_token = body.access_token;
+    // Destructuring is shorter and cleaner.
     const { access_token } = await loginResponse.json();
 
-    // Step 4: Use the token to fetch the user's profile
-    // The Authorization header tells the API who we are
-    // "Bearer" is the token type — it means "I'm bearing (carrying) this token as proof of identity"
+    // STEP 4: Fetch the user's profile using the JWT token
+    // The Authorization header tells the API who we are.
+    // Format: "Bearer <token>" — this is the standard format for JWT authentication.
+    // "Bearer" means "I'm bearing (carrying) this token as proof of my identity."
+    // Template literal: `Bearer ${access_token}` creates something like:
+    //   "Bearer eyJhbGciOiJIUzI1NiIs..."
     const response = await request.get('/users/me', {
       headers: { Authorization: `Bearer ${access_token}` },
     });
     await verifyStatusCode(response, 200);
 
-    // Step 5: Verify the profile matches the user we registered
+    // STEP 5: Verify the returned profile matches the user we registered
     const user = await response.json();
     await verifyUserProfile(user, email, 'Me', 'Test');
   });
