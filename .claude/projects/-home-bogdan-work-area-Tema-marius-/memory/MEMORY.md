@@ -1,0 +1,2 @@
+- [No code comments](feedback_no_comments.md) — user wants clean code with zero comments
+- [Commit message style](feedback_commits.md) — simple messages, no co-authoring
